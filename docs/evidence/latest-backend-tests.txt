@@ -1,0 +1,5 @@
+# pytest (full backend suite) — 2026-12-18T02:39:12Z
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+137 passed, 1 warning in 43.24s

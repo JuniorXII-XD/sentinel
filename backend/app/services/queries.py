@@ -17,6 +17,20 @@ def event_json(x):
         "metadata": x.metadata_json,
         "severity": x.severity,
         "is_demo": x.is_demo,
+        "source": x.source,
+    }
+
+
+def source_json(x, event_count=0):
+    return {
+        "id": x.id,
+        "name": x.name,
+        "key_prefix": x.key_prefix,
+        "active": x.revoked_at is None,
+        "created_at": iso(x.created_at),
+        "last_used_at": iso(x.last_used_at),
+        "revoked_at": iso(x.revoked_at),
+        "event_count": event_count,
     }
 
 

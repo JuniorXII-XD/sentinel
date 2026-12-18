@@ -1,0 +1,42 @@
+# Playwright smoke (desktop + emulated iPhone 13, Chromium) — 2026-12-18T02:40:19Z
+PASS  desktop: wrong password shows a generic error and stays on /login
+PASS  desktop: admin can sign in and lands on /overview
+PASS  desktop: demo data can be seeded through the API as admin
+PASS  desktop: switching to the Demo dataset shows the demo banner
+PASS  desktop: /overview renders heading "Overview" without horizontal overflow
+PASS  desktop: /events renders heading "Security events" without horizontal overflow
+PASS  desktop: /alerts renders heading "Threat alerts" without horizontal overflow
+PASS  desktop: /analytics renders heading "Analytics" without horizontal overflow
+PASS  desktop: /reports renders heading "Reports" without horizontal overflow
+PASS  desktop: /settings renders heading "Settings" without horizontal overflow
+PASS  desktop: alert list opens an alert with evidence and history
+PASS  desktop: admin sees the investigation form on an alert
+PASS  desktop: Reports page downloads a non-empty CSV
+PASS  desktop: Reports page downloads a PDF
+PASS  ingest: admin creates a log source in Settings and the API key is shown
+PASS  ingest: an external client can push an event with that key (no cookie, no Origin)
+PASS  ingest: sending the same event again is reported as a duplicate
+PASS  ingest: a malformed event is rejected on its own without echoing its value
+PASS  ingest: a wrong key gets 401 and a browser-style call without Bearer is refused
+PASS  ingest: the pushed event appears in Live events, labelled with its source
+PASS  ingest: after "I saved it" the key is gone from the page, even after a reload
+PASS  ingest: revoking the source makes its key stop working immediately
+PASS  desktop: sign out returns to /login and the API rejects the old session
+PASS  desktop: browser Back after sign out does not reveal a protected page
+PASS  analyst: signs in
+PASS  analyst: alert page has no investigation form
+PASS  analyst: direct API call to change an alert is denied (403)
+PASS  analyst: Settings has no Log sources panel and the API denies source management (403)
+PASS  mobile (emulated iPhone 13): sign in and Overview has no horizontal overflow
+PASS  mobile: tapping the menu opens the drawer, choosing a link navigates and closes it
+PASS  mobile: tapping the overlay closes the drawer
+PASS  mobile: /overview has no horizontal overflow
+PASS  mobile: /events has no horizontal overflow
+PASS  mobile: /alerts has no horizontal overflow
+PASS  mobile: /analytics has no horizontal overflow
+PASS  mobile: /reports has no horizontal overflow
+PASS  mobile: /settings has no horizontal overflow
+PASS  no unexpected console errors, page errors or failed API calls during the run
+
+38/38 checks passed
+exit=0

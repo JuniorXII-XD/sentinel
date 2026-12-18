@@ -1,0 +1,10 @@
+# Migration 0004 on a populated database (SQLite) — 2026-12-18
+steps: alembic upgrade 0003 -> insert 3 security_events rows -> alembic upgrade head
+rows before : 3
+rows after  : 3
+new columns : source, source_id, external_id are NULL on the pre-existing rows
+pragma integrity_check   : ok
+pragma foreign_key_check : (no violations)
+alembic downgrade -1     : refused -> "RuntimeError: Forward-only evidence migration; restore a verified backup to roll back."
+alembic check            : No new upgrade operations detected.
+scope: SQLite only, 3 synthetic rows. Not run on PostgreSQL or on a large table.

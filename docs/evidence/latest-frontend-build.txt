@@ -1,0 +1,9 @@
+# npm run build — 2026-12-18T02:40:05Z
+✓ 1987 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                   0.60 kB │ gzip:   0.38 kB
+dist/assets/index-ByFC-Ft1.css   33.19 kB │ gzip:   8.39 kB
+dist/assets/index-D5J6YEjD.js   293.24 kB │ gzip:  92.91 kB
+dist/assets/charts-CfeKXnO3.js  427.91 kB │ gzip: 123.08 kB
+✓ built in 4.28s

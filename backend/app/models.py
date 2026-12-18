@@ -8,6 +8,7 @@ from sqlalchemy import (
     CheckConstraint,
     Index,
     Text,
+    UniqueConstraint,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from .database import Base
@@ -48,11 +49,27 @@ class Session(Base):
     user: Mapped[User] = relationship(back_populates="sessions")
 
 
+class IngestSource(Base):
+    """An external system allowed to send events. Only the SHA-256 of its API key is stored."""
+
+    __tablename__ = "ingest_sources"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(40), unique=True)
+    key_prefix: Mapped[str] = mapped_column(String(16))
+    key_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    last_used_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+
 class SecurityEvent(Base):
     __tablename__ = "security_events"
     __table_args__ = (
         Index("ix_event_detection", "is_demo", "event_type", "occurred_at"),
         Index("ix_event_ip_time", "source_ip", "occurred_at"),
+        # NULLs never collide, so events SENTINEL records itself are unaffected.
+        UniqueConstraint("source_id", "external_id", name="uq_event_source_external"),
         CheckConstraint(
             "severity IN ('low','medium','high','critical')", name="ck_event_severity"
         ),
@@ -65,6 +82,13 @@ class SecurityEvent(Base):
     metadata_json: Mapped[dict] = mapped_column(JSON, default=dict)
     severity: Mapped[str] = mapped_column(String(20), default="low")
     is_demo: Mapped[bool] = mapped_column(Boolean, default=False, index=True)
+    # Set only for events received through the ingestion API. `source` repeats the
+    # (immutable) source name so lists can show and filter it without a join.
+    source: Mapped[str | None] = mapped_column(String(40), nullable=True, index=True)
+    source_id: Mapped[int | None] = mapped_column(
+        ForeignKey("ingest_sources.id"), nullable=True
+    )
+    external_id: Mapped[str | None] = mapped_column(String(100), nullable=True)
 
 
 class DetectionRule(Base):

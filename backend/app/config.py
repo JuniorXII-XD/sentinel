@@ -22,12 +22,21 @@ class Settings(BaseSettings):
     timezone: str = "Asia/Bangkok"
     work_start: int = 7
     work_end: int = 22
+    ingest_max_batch: int = 100
+    ingest_max_age_days: int = 7
+    ingest_requests_per_minute: int = 60
 
     @model_validator(mode="after")
     def validate_environment(self):
         from zoneinfo import ZoneInfo
 
         ZoneInfo(self.timezone)
+        if (
+            not 1 <= self.ingest_max_batch <= 500
+            or not 1 <= self.ingest_max_age_days <= 90
+            or not 1 <= self.ingest_requests_per_minute <= 6000
+        ):
+            raise ValueError("Invalid ingestion limits")
         if not 0 <= self.work_start < self.work_end <= 24:
             raise ValueError("Work hours must be between 0 and 24")
         if not 1 <= self.session_hours <= 24 or not 1 <= self.idle_minutes <= 120:
@@ -65,6 +74,11 @@ class Settings(BaseSettings):
                 "Production requires explicit ALLOWED_HOSTS without testserver"
             )
         return self
+
+    @property
+    def ingest_max_body_bytes(self):
+        # One event is well under 1 KiB at the field limits; keep headroom for the envelope.
+        return self.ingest_max_batch * 1024 + 4096
 
     @property
     def cookie_name(self):

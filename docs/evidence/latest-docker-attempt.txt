@@ -1,0 +1,22 @@
+# Docker build attempt (latest) — NOT VERIFIED
+
+date: 2026-12-17
+environment: cloud sandbox used for documentation work (not the project's own machine)
+
+What happened:
+- The Docker client (29.10.1) was present. No daemon was running; one was started manually (dockerd, iptables/bridge disabled).
+- `docker pull python:3.12-slim` failed: the sandbox network policy rejected registry-1.docker.io (HTTP 403 from the agent proxy).
+- Because the base images (node:24-bookworm-slim, python:3.12-slim) could not be fetched, `docker compose up --build` was never run.
+
+Result: the Dockerfile and compose.yaml have NOT been built or run.
+
+What was checked instead (outside Docker, same steps as the Dockerfile, on Python 3.13 / Node 22):
+- npm ci && npm run build (frontend stage)           -> passed
+- pip install -r requirements.txt                      -> passed
+- alembic upgrade head, then uvicorn app.main:app --no-proxy-headers serving the built frontend -> passed
+These do not prove the image builds: base-image tags, the non-root user/volume permissions (uid 10001, /data) and compose networking remain untested.
+
+To verify on your own machine:
+  docker compose up --build -d
+  docker compose exec sentinel python -m app.cli create-user --username admin --role admin
+  curl http://127.0.0.1:8000/api/health

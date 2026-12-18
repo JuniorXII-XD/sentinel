@@ -1,3 +1,4 @@
+from contextlib import asynccontextmanager
 from pathlib import Path
 from fastapi import FastAPI, Request, HTTPException
 from fastapi.responses import JSONResponse, FileResponse
@@ -6,13 +7,28 @@ from fastapi.middleware.cors import CORSMiddleware
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.staticfiles import StaticFiles
 from .config import get_settings
+from .database import SessionLocal
 from .middleware import BodyLimitMiddleware
-from .routers import auth, monitor, settings, demo, reports
+from .services.detection import seed_rules
+from .routers import auth, monitor, settings, demo, reports, ingest
 
 cfg = get_settings()
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    # Install the built-in detection rules on first start so a fresh database
+    # works without running a CLI command first. Existing rules are never changed.
+    with SessionLocal() as db:
+        seed_rules(db)
+        db.commit()
+    yield
+
+
 app = FastAPI(
+    lifespan=lifespan,
     title="SENTINEL API",
-    version="1.0.1",
+    version="1.1.0",
     docs_url=None,  # Keep the strict self-only CSP; use the local OpenAPI JSON.
     redoc_url=None,
     openapi_url="/api/openapi.json" if cfg.environment != "production" else None,
@@ -25,12 +41,26 @@ app.add_middleware(
     allow_methods=["GET", "POST", "PATCH", "OPTIONS"],
     allow_headers=["Content-Type", "X-CSRF-Token"],
 )
-app.add_middleware(BodyLimitMiddleware)
+INGEST_PATH = "/api/ingest/events"
+app.add_middleware(
+    BodyLimitMiddleware, path_limits={INGEST_PATH: cfg.ingest_max_body_bytes}
+)
+
+
+def is_ingest_call(request: Request):
+    # Origin/CSRF protect cookie sessions. The ingestion endpoint ignores cookies and
+    # needs a Bearer API key instead, so only this exact path is exempt from Origin.
+    return (
+        request.url.path == INGEST_PATH
+        and request.headers.get("authorization", "")[:7].lower() == "bearer "
+    )
 
 
 @app.middleware("http")
 async def boundary(request: Request, call_next):
-    if request.method in ("POST", "PUT", "PATCH", "DELETE"):
+    if request.method in ("POST", "PUT", "PATCH", "DELETE") and not is_ingest_call(
+        request
+    ):
         if request.headers.get("origin") not in cfg.trusted_origins:
             return JSONResponse(
                 {"detail": "Untrusted or missing Origin"}, status_code=403
@@ -76,7 +106,7 @@ async def unexpected_error(request, exc):
 
 @app.get("/api/health")
 def health():
-    return {"status": "ok", "project": "SENTINEL", "version": "1.0.1"}
+    return {"status": "ok", "project": "SENTINEL", "version": "1.1.0"}
 
 
 for router in [
@@ -85,6 +115,7 @@ for router in [
     settings.router,
     demo.router,
     reports.router,
+    ingest.router,
 ]:
     app.include_router(router)
 

@@ -5,9 +5,16 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 
 
 class BodyLimitMiddleware:
-    def __init__(self, app: ASGIApp, max_bytes: int = 16384):
+    def __init__(
+        self,
+        app: ASGIApp,
+        max_bytes: int = 16384,
+        path_limits: dict[str, int] | None = None,
+    ):
         self.app = app
         self.max_bytes = max_bytes
+        # Exact-path overrides, e.g. a larger limit for the batch ingestion endpoint.
+        self.path_limits = path_limits or {}
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send):
         if scope["type"] != "http" or scope["method"] not in (
@@ -19,13 +26,14 @@ class BodyLimitMiddleware:
             await self.app(scope, receive, send)
             return
 
+        limit = self.path_limits.get(scope.get("path", ""), self.max_bytes)
         body = bytearray()
         while True:
             message = await receive()
             if message["type"] == "http.disconnect":
                 return
             chunk = message.get("body", b"")
-            if len(body) + len(chunk) > self.max_bytes:
+            if len(body) + len(chunk) > limit:
                 response = JSONResponse(
                     {"detail": "Request body too large"}, status_code=413
                 )

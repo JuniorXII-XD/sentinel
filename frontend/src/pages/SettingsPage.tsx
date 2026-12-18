@@ -2,20 +2,39 @@ import {
   Check,
   CircleHelp,
   Clock3,
+  Copy,
   FlaskConical,
+  KeyRound,
   LockKeyhole,
   Server,
   Shield,
   UserPlus,
 } from "lucide-react";
 import { useContext, useEffect, useState, type FormEvent } from "react";
-import { api, type User } from "../api";
+import { api, type IngestSource, type User } from "../api";
 
-import { Auth, Badge, ErrorMessage, Loading, Panel, useData } from "../shared";
+import {
+  Auth,
+  Badge,
+  ErrorMessage,
+  Loading,
+  Panel,
+  date,
+  useData,
+} from "../shared";
 export default function SettingsPage() {
   const { user } = useContext(Auth);
   const { data, error, loading, refresh } = useData<any>("/settings");
   const [users, setUsers] = useState<User[]>([]);
+  const [sources, setSources] = useState<IngestSource[]>([]);
+  const [newKey, setNewKey] = useState<{ name: string; key: string } | null>(
+    null,
+  );
+  const [copied, setCopied] = useState(false);
+  const loadSources = () =>
+    api<IngestSource[]>("/settings/ingest-sources")
+      .then((r) => setSources(Array.isArray(r) ? r : []))
+      .catch((e) => setActionError(e.message));
   const [message, setMessage] = useState("");
   const [actionError, setActionError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -25,6 +44,9 @@ export default function SettingsPage() {
         .then(setUsers)
         .catch((e) => setActionError(e.message));
   }, [user]);
+  useEffect(() => {
+    if (user?.role === "admin") loadSources();
+  }, [user]);
   async function run(fn: () => Promise<any>, text: string) {
     setBusy(true);
     setActionError("");
@@ -33,7 +55,10 @@ export default function SettingsPage() {
       await fn();
       setMessage(text);
       refresh();
-      if (user?.role === "admin") setUsers(await api("/settings/users"));
+      if (user?.role === "admin") {
+        setUsers(await api("/settings/users"));
+        await loadSources();
+      }
     } catch (e: any) {
       setActionError(e.message);
     } finally {
@@ -48,6 +73,28 @@ export default function SettingsPage() {
       await api("/settings/users", { method: "POST", body });
       form.reset();
     }, "Account created. Share its credentials privately.");
+  }
+  async function addSource(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const form = e.currentTarget;
+    const name = String(new FormData(form).get("name") || "");
+    await run(async () => {
+      const created = await api<IngestSource & { api_key: string }>(
+        "/settings/ingest-sources",
+        { method: "POST", body: JSON.stringify({ name }) },
+      );
+      setNewKey({ name: created.name, key: created.api_key });
+      setCopied(false);
+      form.reset();
+    }, "Log source created. Copy its API key now; it is shown only once.");
+  }
+  async function copyKey() {
+    try {
+      await navigator.clipboard.writeText(newKey?.key || "");
+      setCopied(true);
+    } catch {
+      setCopied(false);
+    }
   }
   if (loading) return <Loading />;
   if (error || !data) return <ErrorMessage error={error} />;
@@ -254,6 +301,120 @@ export default function SettingsPage() {
               </button>
             </form>
           </Panel>
+          <Panel
+            title="Log sources"
+            sub="Other systems send events with an API key. Keys are shown once and stored only as a hash."
+          >
+            {newKey && (
+              <div className="key-reveal" role="status">
+                <KeyRound size={22} />
+                <div>
+                  <strong>API key for {newKey.name}</strong>
+                  <code>{newKey.key}</code>
+                  <small>
+                    Store it now in your log forwarder. It cannot be shown
+                    again.
+                  </small>
+                </div>
+                <button
+                  className="button secondary compact"
+                  onClick={copyKey}
+                  aria-label="Copy API key"
+                >
+                  <Copy size={15} />
+                  {copied ? "Copied" : "Copy"}
+                </button>
+                <button
+                  className="button secondary compact"
+                  onClick={() => setNewKey(null)}
+                >
+                  I saved it
+                </button>
+              </div>
+            )}
+            {sources.length ? (
+              <div className="table-scroll">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Source</th>
+                      <th>State</th>
+                      <th>Last used</th>
+                      <th>Events</th>
+                      <th>Action</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {sources.map((s) => (
+                      <tr key={s.id}>
+                        <td>
+                          <strong>{s.name}</strong>
+                          <small className="mono">{s.key_prefix}…</small>
+                        </td>
+                        <td>
+                          <Badge value={s.active ? "active" : "revoked"} />
+                        </td>
+                        <td className="timestamp">
+                          {s.last_used_at ? date(s.last_used_at) : "Never"}
+                        </td>
+                        <td>{s.event_count}</td>
+                        <td>
+                          <button
+                            className="button secondary compact"
+                            disabled={busy || !s.active}
+                            aria-label={`Revoke ${s.name}`}
+                            onClick={() => {
+                              if (
+                                window.confirm(
+                                  `Revoke "${s.name}"? Its API key stops working immediately. Stored events are kept.`,
+                                )
+                              )
+                                run(
+                                  () =>
+                                    api(
+                                      `/settings/ingest-sources/${s.id}/revoke`,
+                                      { method: "POST" },
+                                    ),
+                                  "Log source revoked. Its key no longer works.",
+                                );
+                            }}
+                          >
+                            Revoke
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <p className="source-help">No log sources yet.</p>
+            )}
+            <form className="new-user-form" onSubmit={addSource}>
+              <label>
+                Source name
+                <input
+                  name="name"
+                  pattern="[A-Za-z0-9][A-Za-z0-9 _.\-]*"
+                  maxLength={40}
+                  required
+                  autoComplete="off"
+                  placeholder="e.g. company-idp"
+                />
+              </label>
+              <button disabled={busy} className="button primary">
+                <KeyRound size={17} />
+                Create log source
+              </button>
+            </form>
+            <p className="source-help">
+              Send <code>POST /api/ingest/events</code> with the header{" "}
+              <code>Authorization: Bearer &lt;key&gt;</code>. Limits:{" "}
+              {data.ingest?.max_batch ?? 100} events per request,{" "}
+              {data.ingest?.requests_per_minute ?? 60} requests per minute per
+              key, timestamps up to {data.ingest?.max_age_days ?? 7} days old.
+            </p>
+          </Panel>
           {data.demo_enabled && (
             <Panel
               title="Development lab"
@@ -286,10 +447,11 @@ export default function SettingsPage() {
       <div className="info-box">
         <CircleHelp size={18} />
         <p>
-          This system observes its own authentication and authorization events.
-          External log collectors, MFA, tamper-proof archival and automated
-          blocking are outside this release. Working hours and security policy
-          are configured on the server.
+          This system observes its own authentication and authorization events
+          and the events other systems send through log sources. It trusts the
+          source IP and time a source reports. MFA, tamper-proof archival and
+          automated blocking are outside this release. Working hours and
+          security policy are configured on the server.
         </p>
       </div>
     </>

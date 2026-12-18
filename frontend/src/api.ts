@@ -55,6 +55,17 @@ export type SecurityEvent = {
   metadata: Record<string, any>;
   severity: string;
   is_demo: boolean;
+  source: string | null;
+};
+export type IngestSource = {
+  id: number;
+  name: string;
+  key_prefix: string;
+  active: boolean;
+  created_at: string;
+  last_used_at: string | null;
+  revoked_at: string | null;
+  event_count: number;
 };
 export type Alert = {
   id: number;

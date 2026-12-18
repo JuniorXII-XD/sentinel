@@ -38,7 +38,7 @@ export default function Events() {
   return (
     <Panel
       title="Event explorer"
-      sub="Search by account, source IP or event type"
+      sub="Search by account, source IP, event type or log source"
     >
       <div className="filters">
         <div className="search-field">
@@ -47,7 +47,7 @@ export default function Events() {
             aria-label="Search events"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search events, accounts or IPs…"
+            placeholder="Search events, accounts, IPs or sources…"
           />
         </div>
         <select

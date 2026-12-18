@@ -1223,6 +1223,51 @@ textarea {
 .new-user-form input {
   width: 100%;
 }
+.key-reveal {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 0 22px 18px;
+  padding: 14px 16px;
+  border: 1px solid #2a5c48;
+  background: #17352b;
+  border-radius: 8px;
+  color: #91dfbf;
+}
+.key-reveal > div {
+  flex: 1;
+  min-width: 0;
+}
+.key-reveal code {
+  display: block;
+  margin: 6px 0;
+  font-size: 12px;
+  color: #e4eaf4;
+  word-break: break-all;
+}
+.key-reveal small {
+  color: #8e9fba;
+}
+.source-help {
+  margin: 0;
+  padding: 14px 22px 22px;
+  font-size: 12px;
+  line-height: 1.8;
+  color: #8e9fba;
+}
+.source-help code {
+  color: #b8a4e8;
+  word-break: break-word;
+}
+@media (max-width: 640px) {
+  .key-reveal {
+    flex-wrap: wrap;
+    margin-inline: 16px;
+  }
+  .source-help {
+    padding-inline: 16px;
+  }
+}
 .demo-settings {
   display: flex;
   align-items: center;

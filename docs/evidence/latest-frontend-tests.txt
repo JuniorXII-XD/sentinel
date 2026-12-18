@@ -1,0 +1,13 @@
+# vitest — 2026-12-18T02:39:57Z
+> sentinel-ui@1.1.0 test
+> vitest run
+
+
+ RUN  v4.1.12 /tmp/claude-0/-home-claude/373baea9-f7bc-5267-8c45-25bf705ff4b7/scratchpad/verify-fe
+
+
+ Test Files  4 passed (4)
+      Tests  13 passed (13)
+   Start at  09:40:00
+   Duration  5.20s (transform 408ms, setup 0ms, import 1.63s, tests 1.00s, environment 2.12s)
+

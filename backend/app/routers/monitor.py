@@ -27,6 +27,7 @@ def events(
     days: int = Query(7, ge=1, le=90),
     q: str = Query("", max_length=100),
     event_type: str = Query("", max_length=60),
+    source: str = Query("", max_length=40),
     severity: Severity | None = None,
     page: int = Query(1, ge=1, le=100000),
     page_size: int = Query(20, ge=1, le=100),
@@ -40,6 +41,7 @@ def events(
             or_(
                 SecurityEvent.source_ip.contains(q, autoescape=True),
                 SecurityEvent.event_type.contains(q, autoescape=True),
+                SecurityEvent.source.contains(q, autoescape=True),
                 SecurityEvent.metadata_json["account"]
                 .as_string()
                 .contains(q, autoescape=True),
@@ -47,6 +49,8 @@ def events(
         )
     if event_type:
         conditions.append(SecurityEvent.event_type == event_type)
+    if source:
+        conditions.append(SecurityEvent.source == source)
     if severity:
         conditions.append(SecurityEvent.severity == severity)
     total = db.scalar(

@@ -1,4 +1,4 @@
--- SQLite schema snapshot, migration 0003. No user data. Migrations are authoritative.
+-- SQLite schema snapshot, migration 0004. No user data. Migrations are authoritative.
 
 CREATE TABLE alembic_version (
 	version_num VARCHAR(32) NOT NULL, 
@@ -66,6 +66,21 @@ CREATE TABLE "detection_rules" (
 	CONSTRAINT ck_cluster_parameters CHECK (id != 'AUTH-003' OR (min_accounts IS NOT NULL AND min_source_ips IS NOT NULL))
 );
 
+CREATE TABLE ingest_sources (
+	id INTEGER NOT NULL, 
+	name VARCHAR(40) NOT NULL, 
+	key_prefix VARCHAR(16) NOT NULL, 
+	key_hash VARCHAR(64) NOT NULL, 
+	created_by INTEGER, 
+	created_at DATETIME NOT NULL, 
+	last_used_at DATETIME, 
+	revoked_at DATETIME, 
+	PRIMARY KEY (id), 
+	UNIQUE (name), 
+	UNIQUE (key_hash), 
+	FOREIGN KEY(created_by) REFERENCES users (id)
+);
+
 CREATE TABLE rate_buckets (
 	"key" VARCHAR(100) NOT NULL, 
 	hits INTEGER NOT NULL, 
@@ -82,8 +97,13 @@ CREATE TABLE "security_events" (
 	metadata_json JSON NOT NULL, 
 	severity VARCHAR(20) NOT NULL, 
 	is_demo BOOLEAN NOT NULL, 
+	source VARCHAR(40), 
+	source_id INTEGER, 
+	external_id VARCHAR(100), 
 	PRIMARY KEY (id), 
 	CONSTRAINT ck_event_severity CHECK (severity IN ('low','medium','high','critical')), 
+	CONSTRAINT fk_security_events_source_id FOREIGN KEY(source_id) REFERENCES ingest_sources (id), 
+	CONSTRAINT uq_event_source_external UNIQUE (source_id, external_id), 
 	FOREIGN KEY(user_id) REFERENCES users (id)
 );
 
@@ -126,6 +146,8 @@ CREATE INDEX ix_security_events_event_type ON security_events (event_type);
 CREATE INDEX ix_security_events_is_demo ON security_events (is_demo);
 
 CREATE INDEX ix_security_events_occurred_at ON security_events (occurred_at);
+
+CREATE INDEX ix_security_events_source ON security_events (source);
 
 CREATE INDEX ix_security_events_source_ip ON security_events (source_ip);
 

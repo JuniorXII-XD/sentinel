@@ -85,6 +85,7 @@ def export(
                 "Account",
                 "Severity",
                 "Demo",
+                "Source",
             ]
         )
         for row in db.scalars(
@@ -105,6 +106,7 @@ def export(
                         row.metadata_json.get("account"),
                         row.severity,
                         row.is_demo,
+                        row.source,
                     ]
                 ]
             )

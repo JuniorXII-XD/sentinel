@@ -31,6 +31,9 @@ def record_event(
     is_demo=False,
     occurred_at=None,
     severity=None,
+    source=None,
+    source_id=None,
+    external_id=None,
 ):
     # Strict allowlist: callers cannot accidentally persist passwords/tokens/arbitrary payloads.
     clean = {
@@ -52,6 +55,9 @@ def record_event(
         metadata_json=clean,
         is_demo=is_demo,
         severity=level,
+        source=source,
+        source_id=source_id,
+        external_id=external_id,
     )
     if occurred_at is not None:
         item.occurred_at = occurred_at

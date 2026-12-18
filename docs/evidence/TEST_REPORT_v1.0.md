@@ -1,5 +1,7 @@
 # SENTINEL Standard — verification report
 
+> **Historical report for v1.0 (17 Nov 2026).** The numbers below (for example 50 backend tests) describe that release. Version 1.0.1 and later were rechecked: see `docs/PHASE_LOG.md` (74 backend / 8 frontend tests at 1.0.1) and `docs/evidence/README.md` for the latest run (76 backend, 8 frontend, 29 browser checks) and an index of every evidence file.
+
 Date: **17 November 2026 (Asia/Bangkok)**. These results reflect commands actually executed during development. Tests are local and use synthetic events; no external attack, scan or production deployment occurred.
 
 ## Result summary

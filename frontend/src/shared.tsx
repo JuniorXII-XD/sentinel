@@ -206,6 +206,9 @@ export function EventTable({ items }: { items: SecurityEvent[] }) {
                       {e.metadata.account ||
                         (e.user_id ? `User #${e.user_id}` : "System")}{" "}
                       <span className="muted">· #{e.id}</span>
+                      {e.source && (
+                        <span className="muted"> · via {e.source}</span>
+                      )}
                     </small>
                   </div>
                 </div>

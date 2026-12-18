@@ -1,12 +1,14 @@
 from fastapi import APIRouter, Depends, HTTPException, Request
-from sqlalchemy import select, delete
+from sqlalchemy import select, delete, func
 from sqlalchemy.exc import IntegrityError
 from ..database import get_db
-from ..models import User, Session, DetectionRule
-from ..schemas import NewUser, UserChange, RuleChange
+from ..models import User, Session, DetectionRule, IngestSource, SecurityEvent
+from ..schemas import NewUser, UserChange, RuleChange, NewIngestSource
 from ..dependencies import admin, principal, source_ip
 from ..security import hash_password
 from ..services.events import record_event
+from ..services.ingest import create_source, revoke_source, MAX_ACTIVE_SOURCES
+from ..services.queries import source_json
 from ..config import get_settings
 from .auth import public_user
 
@@ -24,6 +26,11 @@ def settings(user=Depends(principal), db=Depends(get_db)):
         "work_end": cfg.work_end,
         "session_hours": cfg.session_hours,
         "idle_minutes": cfg.idle_minutes,
+        "ingest": {
+            "max_batch": cfg.ingest_max_batch,
+            "max_age_days": cfg.ingest_max_age_days,
+            "requests_per_minute": cfg.ingest_requests_per_minute,
+        },
         "rules": [
             {
                 "id": r.id,
@@ -130,3 +137,74 @@ def change_rule(
     )
     db.commit()
     return {"id": rule.id, "enabled": rule.enabled}
+
+
+def counts_by_source(db):
+    return dict(
+        db.execute(
+            select(SecurityEvent.source_id, func.count())
+            .where(SecurityEvent.source_id.is_not(None))
+            .group_by(SecurityEvent.source_id)
+        ).all()
+    )
+
+
+@router.get("/ingest-sources")
+def ingest_sources(user=Depends(admin), db=Depends(get_db)):
+    counts = counts_by_source(db)
+    return [
+        source_json(x, counts.get(x.id, 0))
+        for x in db.scalars(select(IngestSource).order_by(IngestSource.id).limit(200))
+    ]
+
+
+@router.post("/ingest-sources", status_code=201)
+def add_ingest_source(
+    payload: NewIngestSource,
+    request: Request,
+    user=Depends(admin),
+    db=Depends(get_db),
+):
+    active = db.scalar(
+        select(func.count())
+        .select_from(IngestSource)
+        .where(IngestSource.revoked_at.is_(None))
+    )
+    if active >= MAX_ACTIVE_SOURCES:
+        raise HTTPException(409, "Too many active log sources; revoke one first")
+    try:
+        source, key = create_source(db, payload.name, user.id)
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(409, "A log source with this name already exists")
+    record_event(
+        db,
+        "privilege_changed",
+        source_ip(request),
+        user.id,
+        {"reason": "ingest_source_created", "source": source.name},
+    )
+    db.commit()
+    # The key is returned exactly once; only its hash is stored.
+    return {**source_json(source), "api_key": key}
+
+
+@router.post("/ingest-sources/{source_id}/revoke")
+def revoke_ingest_source(
+    source_id: int, request: Request, user=Depends(admin), db=Depends(get_db)
+):
+    source = db.get(IngestSource, source_id)
+    if not source:
+        raise HTTPException(404, "Log source not found")
+    was_active = source.revoked_at is None
+    revoke_source(db, source)
+    if was_active:
+        record_event(
+            db,
+            "privilege_changed",
+            source_ip(request),
+            user.id,
+            {"reason": "ingest_source_revoked", "source": source.name},
+        )
+    db.commit()
+    return source_json(source, counts_by_source(db).get(source.id, 0))
